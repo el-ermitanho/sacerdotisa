@@ -39,4 +39,15 @@ class CamposSensiblesTest {
         assertFalse(esCampoSensible(0x0))        // sin tipo
         assertFalse(esCampoSensible(0x4))        // DATETIME
     }
+
+    /** Casos borde que propuso la revisión independiente del 6 dic. */
+    @Test fun casosBorde() {
+        assertFalse(esCampoSensible(0xa1))       // TEXT | WEB_EDIT_TEXT
+        assertFalse(esCampoSensible(0xb1))       // TEXT | FILTER
+        assertFalse(esCampoSensible(0xc1))       // TEXT | PHONETIC
+        assertFalse(esCampoSensible(0x14))       // DATETIME | DATE (0x10 no es URI fuera de TEXT)
+        assertFalse(esCampoSensible(0x24))       // DATETIME | TIME
+        assertTrue(esCampoSensible(0x2012))      // NUMBER | DECIMAL | PASSWORD
+        assertTrue(esCampoSensible(0x81 or 0x80000)) // PASSWORD con banderas altas
+    }
 }
