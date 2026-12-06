@@ -112,8 +112,8 @@ class MainActivity : Activity() {
         col.addView(seccion("2. Qué revisar"))
         col.addView(interruptor("Usar LanguageTool (encuentra muchos más errores)", ajustes.languageTool) { ajustes.languageTool = it })
         col.addView(Vistas.margen(Vistas.texto(c,
-            "Con LanguageTool, el texto que escribes se envía a languagetool.org para revisarlo (necesita internet). " +
-                "Sin él, solo se usan las reglas del celular: mayúsculas, tildes comunes, preguntas sin tilde, palabras repetidas y espacios.",
+            "Envía lo que escribes a LanguageTool (api.languagetool.org) para una revisión más completa; necesita internet. " +
+                "Apagado: todo se revisa en el celular, con reglas de mayúsculas, tildes comunes, preguntas sin tilde, palabras repetidas y espacios.",
             13f, Vistas.CREMA), c, arriba = 2))
         col.addView(interruptor("Detectar inglés (si no, siempre español)", ajustes.idioma == "auto") { ajustes.idioma = if (it) "auto" else "es" })
         col.addView(interruptor("Avisar si empiezo en minúscula", ajustes.mayusculaInicio) { ajustes.mayusculaInicio = it })
@@ -227,9 +227,13 @@ class MainActivity : Activity() {
     private fun nombreDe(pkg: String): String =
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
+    private fun instalada(pkg: String): Boolean =
+        runCatching { packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+
     private fun pintarProtegidas() {
         protegidas.removeAllViews()
-        val lista = ajustes.protegidas
+        // Solo las instaladas: los bancos que vienen por defecto y no tienes no se muestran (siguen en la lista).
+        val lista = ajustes.protegidas.filter { instalada(it) }
         if (lista.isEmpty()) {
             protegidas.addView(Vistas.margen(Vistas.texto(this, "Ninguna todavía.", 14f, Vistas.BLANCO), this, arriba = 6))
         }
@@ -262,7 +266,9 @@ class MainActivity : Activity() {
             .setTitle("Apps de bancos y pagos")
             .setMultiChoiceItems(nombres, marcadas) { _, i, v -> marcadas[i] = v }
             .setPositiveButton("Guardar") { _, _ ->
-                ajustes.protegidas = apps.filterIndexed { i, _ -> marcadas[i] }.map { it.first }.toSet()
+                // Se conservan las que no aparecen en el diálogo (bancos por defecto aún no instalados).
+                val fuera = ajustes.protegidas - apps.map { it.first }.toSet()
+                ajustes.protegidas = apps.filterIndexed { i, _ -> marcadas[i] }.map { it.first }.toSet() + fuera
                 pintarProtegidas()
             }
             .setNegativeButton("Cancelar", null)

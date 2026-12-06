@@ -14,6 +14,7 @@ import com.davidsant7e.sacerdotisa.Boveda
 import com.davidsant7e.sacerdotisa.Motor
 import com.davidsant7e.sacerdotisa.motor.Aviso
 import com.davidsant7e.sacerdotisa.motor.LanguageTool
+import com.davidsant7e.sacerdotisa.motor.esCampoSensible
 import com.davidsant7e.sacerdotisa.registro.Registro
 import java.util.concurrent.Executors
 
@@ -95,7 +96,7 @@ class SacerdotisaService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
                 val n = e.source ?: return
-                if (pkg == packageName || !n.isEditable || n.isPassword || !ajustes.burbuja || pkg in ajustes.excluidas) {
+                if (pkg == packageName || !n.isEditable || n.isPassword || esCampoSensible(n.inputType) || !ajustes.burbuja || pkg in ajustes.excluidas) {
                     if (e.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) olvidar()
                     return
                 }
