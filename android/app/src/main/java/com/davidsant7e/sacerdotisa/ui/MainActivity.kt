@@ -112,8 +112,8 @@ class MainActivity : Activity() {
         col.addView(seccion("2. Qué revisar"))
         col.addView(interruptor("Usar LanguageTool (encuentra muchos más errores)", ajustes.languageTool) { ajustes.languageTool = it })
         col.addView(Vistas.margen(Vistas.texto(c,
-            "Con LanguageTool, el texto que escribes se envía a languagetool.org para revisarlo (necesita internet). " +
-                "Sin él, solo se usan las reglas del celular: mayúsculas, tildes comunes, preguntas sin tilde, palabras repetidas y espacios.",
+            "Envía lo que escribes a LanguageTool (api.languagetool.org) para una revisión más completa; necesita internet. " +
+                "Apagado: todo se revisa en el celular, con reglas de mayúsculas, tildes comunes, preguntas sin tilde, palabras repetidas y espacios.",
             13f, Vistas.CREMA), c, arriba = 2))
         col.addView(interruptor("Detectar inglés (si no, siempre español)", ajustes.idioma == "auto") { ajustes.idioma = if (it) "auto" else "es" })
         col.addView(interruptor("Avisar si empiezo en minúscula", ajustes.mayusculaInicio) { ajustes.mayusculaInicio = it })

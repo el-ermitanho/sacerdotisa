@@ -48,7 +48,7 @@ En el ícono junto al reloj: *Revisar el portapapeles* (también con doble clic)
 
 ## Privacidad
 
-En la extensión y en Windows, el texto se envía a LanguageTool **solo cuando lo pides** (atajo, menú o botón); nunca se lee la página por su cuenta. En **Android** la burbuja revisa mientras escribes: lee solo el campo donde escribes (nunca contraseñas), y lo envía a LanguageTool solo si lo dejas activado en la app; sin LanguageTool usa reglas del celular y nada sale del teléfono. El servicio gratuito admite unas 20 revisiones por minuto y hasta unos 20 KB por texto, y pide no enviarle consultas automáticas.
+En la extensión y en Windows, el texto se envía a LanguageTool **solo cuando lo pides** (atajo, menú o botón); nunca se lee la página por su cuenta. En **Android** la burbuja revisa mientras escribes: lee solo el campo donde escribes (nunca contraseñas, PIN, números, teléfonos ni correos), y lo envía a LanguageTool solo si lo activas en la app (viene apagado); sin LanguageTool usa reglas del celular y nada sale del teléfono. El servicio gratuito admite unas 20 revisiones por minuto y hasta unos 20 KB por texto, y pide no enviarle consultas automáticas.
 
 ## Código
 

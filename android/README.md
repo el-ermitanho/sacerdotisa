@@ -93,8 +93,8 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 
 ## Privacidad
 
-- Lee **solo el campo donde estás escribiendo**, y solo mientras escribes. **Nunca lee campos de contraseña.** No guarda el texto.
-- Con **LanguageTool** activado, el texto de ese campo se envía a `languagetool.org` para revisarlo (como en la extensión y en Windows). Se puede apagar: entonces nada sale del celular.
+- Lee **solo el campo donde estás escribiendo**, y solo mientras escribes. **Nunca lee campos de contraseña, PIN, números, teléfonos, correos ni direcciones web.** No guarda el texto.
+- **LanguageTool viene apagado.** Si lo activas en la app, el texto de ese campo se envía a `api.languagetool.org` para revisarlo. Apagado, todo se revisa en el celular y nada sale de él.
 - Para no abusar del servicio gratuito: consulta cuando dejas de escribir (1,5 s), máximo 10 veces por minuto, y espera si LanguageTool pide calma.
 - Con **Revisar texto completo**, el texto se envía a Google (Gemini) solo en ese momento.
 

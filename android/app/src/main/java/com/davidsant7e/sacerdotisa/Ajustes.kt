@@ -12,9 +12,9 @@ class Ajustes(context: Context) {
         get() = p.getBoolean("burbuja", true)
         set(v) = p.edit().putBoolean("burbuja", v).apply()
 
-    /** Enviar el texto a LanguageTool (encuentra muchos más errores; necesita internet). */
+    /** Enviar el texto a LanguageTool (encuentra muchos más errores; necesita internet). Apagado por defecto: el texto sale del celular. */
     var languageTool: Boolean
-        get() = p.getBoolean("languageTool", true)
+        get() = p.getBoolean("languageTool", false)
         set(v) = p.edit().putBoolean("languageTool", v).apply()
 
     /** "es" o "auto" (detecta español o inglés). */
@@ -51,7 +51,7 @@ class Ajustes(context: Context) {
 
     /** Apps de bancos: al abrirlas, la burbuja se apaga sola para que el banco no la bloquee. */
     var protegidas: Set<String>
-        get() = p.getStringSet("protegidas", emptySet()) ?: emptySet()
+        get() = p.getStringSet("protegidas", DEFECTO_PROTEGIDAS) ?: DEFECTO_PROTEGIDAS
         set(v) = p.edit().putStringSet("protegidas", HashSet(v)).apply()
 
     var apagarConBancos: Boolean
@@ -71,5 +71,18 @@ class Ajustes(context: Context) {
     companion object {
         /** Donde nunca tiene sentido revisar: el teclado, la configuración y el propio sistema. */
         val DEFECTO_EXCLUIDAS = setOf("com.android.settings", "com.android.systemui")
+
+        /**
+         * Apps de bancos de Colombia, confirmadas en su página de Google Play
+         * (play.google.com/store/apps/details?id=<paquete>, 6 dic 2026).
+         */
+        val DEFECTO_PROTEGIDAS = setOf(
+            "co.com.bancolombia.personas.superapp", // Mi Bancolombia
+            "com.nequi.MobileApp",                  // Nequi Colombia
+            "com.davivienda.daviplataapp",          // DaviPlata
+            "co.com.bbva.mb",                       // BBVA Colombia | Banca Móvil
+            "com.bancodebogota.bancamovil",         // Banco de Bogotá
+            "co.com.lulobank.production",           // Lulo
+        )
     }
 }
