@@ -113,7 +113,8 @@ class ValidadorSugerenciasTest {
         assertFalse(pasa(cand("ayer", "ayer llama al 3001234567")))
         assertFalse(pasa(cand("ayer", "ayer 300 123 4567")))
         assertFalse(pasa(cand("ayer", "ayer +57 (300) 123-4567")))
-        assertTrue(pasa(cand("ayer", "ayer 2026"))) // un año no es teléfono
+        // un año no es teléfono, pero una corrección tampoco agrega números (regla de dígitos, auditoría del 6 dic)
+        assertFalse(pasa(cand("ayer", "ayer 2026")))
     }
 
     @Test
@@ -156,5 +157,18 @@ class ValidadorSugerenciasTest {
         assertEquals(setOf("https://a.com/x"), ValidadorSugerencias.enlaces("ve a https://A.com/x."))
         assertEquals(setOf("3001234567"), ValidadorSugerencias.telefonos("al (300) 123-4567"))
         assertTrue(ValidadorSugerencias.telefonos("el 12 de 2026").isEmpty())
+    }
+
+    // Auditoría del 6 dic: la prueba de concepto cambiaba el número de cuenta sin enlaces ni teléfonos.
+    @Test fun `no deja cambiar montos ni cuentas`() {
+        val texto = "Hola Ana, transfiere 1000 a la cuenta 123456 por favor"
+        fun c(orig: String, sug: String) = ValidadorSugerencias.Candidata(texto.indexOf(orig), orig.length, orig, sug, "ortografía")
+        assertNull(ValidadorSugerencias.limpiar(texto, c("cuenta 123456", "cuenta 999999")))
+        assertNull(ValidadorSugerencias.limpiar(texto, c("1000", "10000")))
+        assertNull(ValidadorSugerencias.limpiar(texto, c("cuenta 123456", "cuenta 123465")))
+        assertNull(ValidadorSugerencias.limpiar(texto, c("transfiere", "transfiere 5")))
+        assertNull(ValidadorSugerencias.limpiar(texto, c("1000", "١٠٠٠٠"))) // dígitos árabes también cuentan
+        assertNotNull(ValidadorSugerencias.limpiar(texto, c("1000", "1.000")))
+        assertNotNull(ValidadorSugerencias.limpiar(texto, c("por favor", "por favor,")))
     }
 }

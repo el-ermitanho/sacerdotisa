@@ -11,7 +11,10 @@ package com.davidsant7e.sacerdotisa.motor
  *  - el reemplazo no está vacío, mide ≤ 3× el fragmento y ≤ 200 caracteres;
  *  - el reemplazo no trae saltos de línea, tabulaciones ni caracteres de control (ni invisibles, como
  *    los de dirección de texto) que el fragmento no tuviera;
- *  - ni el reemplazo ni la explicación traen un enlace o un número de teléfono que el original no tuviera.
+ *  - ni el reemplazo ni la explicación traen un enlace o un número de teléfono que el original no tuviera;
+ *  - el reemplazo tiene exactamente los mismos dígitos, en el mismo orden, que el fragmento: una corrección
+ *    de ortografía nunca cambia un monto, una cuenta o una fecha (auditoría del 6 dic: la prueba de concepto
+ *    cambiaba «cuenta 123456» por «999999»). Sí se permite cambiar el formato («1000» → «1.000»).
  */
 object ValidadorSugerencias {
 
@@ -37,6 +40,7 @@ object ValidadorSugerencias {
         if (sug.isBlank() || sug == c.original) return null
         if (sug.length > LARGO_MAXIMO || sug.length > FACTOR_LARGO * c.original.length) return null
         if (controlNuevo(c.original, sug)) return null
+        if (digitos(sug) != digitos(c.original)) return null
         val enlacesOriginal = enlaces(c.original)
         if (!enlacesOriginal.containsAll(enlaces(sug))) return null
         val telefonosOriginal = telefonos(c.original)
@@ -55,6 +59,9 @@ object ValidadorSugerencias {
         if (c.offset > texto.length || c.length > texto.length - c.offset) return false // sin desbordar el Int
         return texto.regionMatches(c.offset, c.original, 0, c.length)
     }
+
+    /** Los dígitos del texto, en orden (cualquier sistema numérico Unicode, normalizado a 0-9). */
+    fun digitos(s: String): String = s.filter { it.isDigit() }.map { Character.getNumericValue(it).toString() }.joinToString("")
 
     private fun esControl(ch: Char): Boolean =
         Character.isISOControl(ch) || Character.getType(ch) == Character.FORMAT.toInt() ||
