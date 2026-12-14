@@ -81,7 +81,10 @@ object Vistas {
         col.addView(etiqueta(c, if (a.deIA) "${e.titulo} · Gemini" else e.titulo))
         val cambio = if (a.sugerencia != null) "«${e.original.trim()}»  →  «${a.sugerencia}»" else "«${e.original.trim()}»"
         col.addView(margen(texto(c, cambio, 16f, BLANCO, negrita = true), c, arriba = 4))
-        col.addView(margen(texto(c, e.porque, 14f, CREMA), c, arriba = 6))
+        // Lo que explica Gemini es una cita de la IA, no la voz de la app: otro color y cursiva.
+        val porque = texto(c, e.porque, 14f, if (a.deIA) DURAZNO else CREMA)
+        if (a.deIA) porque.setTypeface(porque.typeface, android.graphics.Typeface.ITALIC)
+        col.addView(margen(porque, c, arriba = 6))
         // Si la explicación es la general de la categoría, el mensaje de LanguageTool dice más.
         if (a.deLanguageTool && e.mensaje.isNotBlank() && e.mensaje != e.porque) {
             col.addView(margen(texto(c, "LanguageTool: ${e.mensaje}", 12f, DURAZNO), c, arriba = 6))

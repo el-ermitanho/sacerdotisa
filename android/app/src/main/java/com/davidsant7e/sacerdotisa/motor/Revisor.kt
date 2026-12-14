@@ -67,7 +67,7 @@ class Revisor(private val datos: Datos) {
         val titulo = if (h.tipo.lowercase() == "coma") "Coma" else datos.categoria(cat).titulo
         Aviso(
             Match(h.offset, h.length, "", listOf(h.sugerencia), "GEMINI_${h.tipo.uppercase()}", "", cat),
-            Explicacion(cat, titulo, h.porque, "", h.original, listOf(h.sugerencia)),
+            Explicacion(cat, titulo, "Según Gemini: “${h.porque}”", "", h.original, listOf(h.sugerencia)),
             deLanguageTool = false,
             deIA = true,
         )

@@ -217,7 +217,8 @@ class Burbuja(
         }
         val scroll = ScrollView(c)
         scroll.addView(lista)
-        col.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        // Con peso 1 y alto 0 la lista cede el espacio: con muchos cambios los botones no quedan cortados.
+        col.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         val pie = Vistas.fila(c)
         pie.addView(Vistas.boton(c, "Cancelar", false) { confirmando = null; dibujar() })
         pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))

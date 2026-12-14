@@ -41,6 +41,9 @@ class MainActivity : Activity() {
     private lateinit var protegidas: LinearLayout
     private lateinit var estadoBancos: TextView
     private var avisosPrueba: List<Aviso> = emptyList()
+    /** Resultados de la prueba guardados por separado: lo que llegue primero no pisa a lo que llegue después. */
+    private var pruebaLocales: List<Aviso>? = null
+    private var pruebaLanguageTool: List<Aviso>? = null
     private val principal = Handler(Looper.getMainLooper())
     private val trabajo = Executors.newSingleThreadExecutor()
     private val calculo = Executors.newSingleThreadExecutor()
@@ -297,13 +300,15 @@ class MainActivity : Activity() {
     private fun programarPrueba() {
         version++
         val v = version
+        pruebaLocales = null
+        pruebaLanguageTool = null
         val texto = prueba.text.toString()
         val revisor = Motor.revisor(this)
         val filtros = ajustes.filtros()
         // Reglas locales en un hilo de fondo y con tope de largo (algunas son cuadráticas).
         calculo.execute {
             val locales = runCatching { revisor.locales(Revisor.recortar(texto, Revisor.LIMITE_LOCAL), filtros) }.getOrDefault(emptyList())
-            principal.post { if (v == version) pintarResultados(locales, texto) }
+            principal.post { if (v == version) { pruebaLocales = locales; pintarResultados(pruebaLanguageTool ?: locales, texto) } }
         }
         if (!ajustes.languageTool || texto.isBlank()) return
         principal.postDelayed({
@@ -312,7 +317,7 @@ class MainActivity : Activity() {
             trabajo.execute {
                 val r = runCatching { Motor.languageTool.revisar(texto, idioma) }.getOrNull() ?: return@execute
                 val combinados = runCatching { revisor.combinados(Revisor.recortar(texto, Revisor.LIMITE_LOCAL), r, filtros) }.getOrNull() ?: return@execute
-                principal.post { if (v == version) pintarResultados(combinados, texto) }
+                principal.post { if (v == version) { pruebaLanguageTool = combinados; pintarResultados(combinados, texto) } }
             }
         }, 1500)
     }

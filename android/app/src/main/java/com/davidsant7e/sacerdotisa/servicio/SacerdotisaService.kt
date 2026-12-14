@@ -6,6 +6,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.database.ContentObserver
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import android.content.SharedPreferences
+import android.widget.Toast
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -14,6 +19,7 @@ import com.davidsant7e.sacerdotisa.Boveda
 import com.davidsant7e.sacerdotisa.Motor
 import com.davidsant7e.sacerdotisa.motor.Aviso
 import com.davidsant7e.sacerdotisa.motor.Revisor
+import com.davidsant7e.sacerdotisa.motor.debeApagarse
 import com.davidsant7e.sacerdotisa.motor.LanguageTool
 import com.davidsant7e.sacerdotisa.motor.esCampoSensible
 import com.davidsant7e.sacerdotisa.registro.Registro
@@ -52,6 +58,16 @@ class SacerdotisaService : AccessibilityService() {
     private var revisandoIA = false
     private var version = 0
     private var apagando = false
+    /** Copias de los ajustes que se leen en cada evento (SharedPreferences en cada evento es caro); se refrescan al cambiar. */
+    @Volatile private var protegidas: Set<String> = emptySet()
+    @Volatile private var apagarConBancos = true
+    @Volatile private var excluidas: Set<String> = emptySet()
+    /** Paquetes de los teclados instalados y activados (no «cualquier nombre con keyboard»). */
+    @Volatile private var teclados: Set<String> = emptySet()
+    private val alCambiarAjustes = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> cargarAjustes() }
+    private val observadorTeclados = object : ContentObserver(principal) {
+        override fun onChange(selfChange: Boolean) { cargarTeclados() }
+    }
 
     private val revisarLocal = Runnable { revisarAhora() }
     private val revisarConLanguageTool = Runnable { consultarLanguageTool() }
@@ -59,6 +75,10 @@ class SacerdotisaService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         ajustes = Ajustes(this)
+        cargarAjustes()
+        cargarTeclados()
+        ajustes.alCambiar(alCambiarAjustes)
+        contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS), false, observadorTeclados)
         burbuja = Burbuja(
             this,
             alCorregir = { corregir(it) },
@@ -78,9 +98,20 @@ class SacerdotisaService : AccessibilityService() {
         if (enAppProtegida(primerPlano)) protegerse(primerPlano!!)
     }
 
+    private fun cargarAjustes() {
+        protegidas = ajustes.protegidas
+        apagarConBancos = ajustes.apagarConBancos
+        excluidas = ajustes.excluidas
+    }
+
+    private fun cargarTeclados() {
+        teclados = runCatching {
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).enabledInputMethodList.map { it.packageName }.toSet()
+        }.getOrDefault(teclados)
+    }
+
     /** ¿Esta app está en la lista de bancos y la protección está activada? */
-    private fun enAppProtegida(pkg: String?): Boolean =
-        pkg != null && ajustes.apagarConBancos && pkg in ajustes.protegidas
+    private fun enAppProtegida(pkg: String?): Boolean = debeApagarse(pkg, protegidas, apagarConBancos)
 
     /** Se abrió (o estás dentro de) una app de banco de la lista: no se lee nada y el servicio se apaga. */
     private fun protegerse(pkg: String) {
@@ -117,8 +148,10 @@ class SacerdotisaService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
                 val n = e.source ?: return
-                if (pkg == packageName || !n.isEditable || n.isPassword || esCampoSensible(n.inputType) || !ajustes.burbuja || pkg in ajustes.excluidas) {
-                    if (e.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) olvidar()
+                val prohibido = n.isPassword || esCampoSensible(n.inputType) || !ajustes.burbuja || pkg in excluidas
+                if (pkg == packageName || !n.isEditable || prohibido) {
+                    // Un campo sensible o excluido en cualquier evento (no solo al enfocarlo): se olvida lo que hubiera.
+                    if (e.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED || (n.isEditable && prohibido)) olvidar()
                     return
                 }
                 val actual = leerTexto(n)
@@ -272,15 +305,21 @@ class SacerdotisaService : AccessibilityService() {
         if (n.packageName?.toString() != paquete || n.windowId != campoVentana) return null
         if (n.viewIdResourceName != campoId || n.className != campoClase) return null
         if (!n.isEditable || n.isPassword || esCampoSensible(n.inputType) || !n.isFocused) return null
-        if (enAppProtegida(paquete)) return null
+        if (enAppProtegida(paquete) || paquete in ajustes.excluidas) return null
         return leerTexto(n)
+    }
+
+    /** No se pudo comprobar que sigue siendo el mismo campo: no se escribe y se avisa. */
+    private fun campoCambio() {
+        olvidar()
+        Toast.makeText(applicationContext, "El campo cambió; vuelve a tocar.", Toast.LENGTH_LONG).show()
     }
 
     private fun corregir(a: Aviso) {
         val n = nodo ?: return
         val actual = campoVigente(n)
         // Otro campo o el texto ya cambió: no se escribe; se vuelve a revisar y se muestran avisos nuevos.
-        if (actual == null) { olvidar(); return }
+        if (actual == null) { campoCambio(); return }
         if (actual != texto) { revisarDeNuevo(actual); return }
         val (nuevo, cursor) = Motor.revisor(this).corregir(actual, a) ?: run { revisarDeNuevo(actual); return }
         escribir(n, nuevo, cursor)
@@ -290,7 +329,7 @@ class SacerdotisaService : AccessibilityService() {
     private fun corregirTodo(previstos: List<Aviso>) {
         val n = nodo ?: return
         val actual = campoVigente(n)
-        if (actual == null) { olvidar(); return }
+        if (actual == null) { campoCambio(); return }
         if (actual != texto || previstos != avisos) { revisarDeNuevo(actual); return } // cambió algo desde la vista previa
         val nuevo = Motor.revisor(this).corregirTodo(actual, previstos)
         if (nuevo == actual) return
@@ -333,8 +372,7 @@ class SacerdotisaService : AccessibilityService() {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
 
-    private fun esTeclado(pkg: String): Boolean =
-        pkg.contains("inputmethod") || pkg.contains("keyboard") || pkg == "com.google.android.inputmethod.latin"
+    private fun esTeclado(pkg: String): Boolean = pkg in teclados
 
     override fun onInterrupt() {
         if (::burbuja.isInitialized) burbuja.ocultar()
@@ -349,6 +387,8 @@ class SacerdotisaService : AccessibilityService() {
         Registro.evento("SERVICIO", "detenido")
         if (Interruptor.instancia?.get() === this) Interruptor.instancia = null
         principal.removeCallbacksAndMessages(null)
+        if (::ajustes.isInitialized) ajustes.dejarDeAvisar(alCambiarAjustes)
+        runCatching { contentResolver.unregisterContentObserver(observadorTeclados) }
         if (::burbuja.isInitialized) burbuja.ocultar()
         trabajo.shutdownNow()
         calculo.shutdownNow()

@@ -34,6 +34,9 @@ class ExplicarActivity : Activity() {
     /** «Corregir todo» muestra primero la vista previa y espera confirmación. */
     private var confirmando = false
     private var calculando = true
+    /** Resultados guardados por separado: lo que llegue primero no pisa a lo que llegue después. */
+    private var deLocales: List<Aviso>? = null
+    private var deLanguageTool: List<Aviso>? = null
     private val calculo = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +69,8 @@ class ExplicarActivity : Activity() {
             principal.post {
                 if (isFinishing) return@post
                 calculando = false
-                avisos = revisor.conIA(locales, avisos.filter { a -> a.deIA })
+                deLocales = locales
+                avisos = revisor.conIA(deLanguageTool ?: locales, avisos.filter { a -> a.deIA })
                 pintar(if (ajustes.languageTool) "Revisando con LanguageTool…" else null)
             }
         }
@@ -77,7 +81,7 @@ class ExplicarActivity : Activity() {
                 val combinados = r.getOrNull()?.let { lt -> runCatching { revisor.combinados(Revisor.recortar(texto, Revisor.LIMITE_LOCAL), lt, filtros) }.getOrNull() }
                 principal.post {
                     if (isFinishing) return@post
-                    if (combinados != null) { avisos = revisor.conIA(combinados, avisos.filter { a -> a.deIA }); pintar(null) }
+                    if (combinados != null) { deLanguageTool = combinados; avisos = revisor.conIA(combinados, avisos.filter { a -> a.deIA }); pintar(null) }
                     else pintar("Sin conexión con LanguageTool: solo reglas del celular.")
                 }
             }

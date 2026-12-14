@@ -182,7 +182,7 @@ object ReglasLocales {
 
     /** Enlaces, correos, @menciones y #etiquetas: ahí no se revisa nada. */
     private fun zonasDeEnlaces(texto: String): List<IntRange> =
-        Regex("(https?://\\S+|www\\.\\S+|\\S+@\\S+|[@#]\\S+|\\S+\\.(com|co|org|net|io)\\S*)").findAll(texto).map { it.range }.toList()
+        Regex("(https?://\\S+|www\\.\\S+|\\S{1,64}@\\S{1,255}|[@#]\\S+|\\S{1,255}\\.(com|co|org|net|io)\\S{0,255})").findAll(texto).map { it.range }.toList()
 
     /** Si dos avisos tocan el mismo texto, queda el primero. */
     fun sinSolapes(lista: List<Match>): List<Match> {
