@@ -12,6 +12,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.davidsant7e.sacerdotisa.motor.Aviso
+import com.davidsant7e.sacerdotisa.motor.Revisor
 import com.davidsant7e.sacerdotisa.ui.Vistas
 
 /**
@@ -22,14 +23,20 @@ import com.davidsant7e.sacerdotisa.ui.Vistas
 class Burbuja(
     private val c: Context,
     private val alCorregir: (Aviso) -> Unit,
-    private val alCorregirTodo: () -> Unit,
+    /** Se llama solo después de que el usuario confirmó la vista previa; recibe los avisos que vio. */
+    private val alCorregirTodo: (List<Aviso>) -> Unit,
+    /** Qué cambiaría «Corregir todo» (antes → después), para mostrarlo antes de escribir. */
+    private val vistaPrevia: (List<Aviso>) -> List<Revisor.Previa>,
     private val alExcluirApp: () -> Unit,
     private val alRevisarCompleto: () -> Unit,
 ) {
     private val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val raiz = FrameLayout(c)
     private var agregada = false
+    /** El panel solo se abre cuando el usuario toca el chip; ningún resultado asíncrono lo abre. */
     private var abierta = false
+    /** Si no es null, el panel muestra la vista previa de «Corregir todo» y espera confirmación. */
+    private var confirmando: List<Aviso>? = null
     private var avisos: List<Aviso> = emptyList()
     private var campo = Rect()
     private var nombreApp = ""
@@ -73,21 +80,21 @@ class Burbuja(
         ofrecerRevisionCompleta: Boolean = false,
         mensajeIA: String? = null,
         revisando: Boolean = false,
-        abrir: Boolean = false,
     ) {
+        if (confirmando != null && confirmando != nuevos) confirmando = null // los avisos cambiaron: la vista previa ya no vale
         avisos = nuevos
         campo = Rect(campoEnPantalla)
         nombreApp = app
         ofrecerIA = ofrecerRevisionCompleta
         estadoIA = mensajeIA
         revisandoIA = revisando
-        if (abrir) abierta = true
         if (avisos.isEmpty() && !ofrecerIA && estadoIA == null) { ocultar(); return }
         dibujar()
     }
 
     fun ocultar() {
         abierta = false
+        confirmando = null
         if (agregada) {
             runCatching { wm.removeView(raiz) }
             agregada = false
@@ -96,6 +103,7 @@ class Burbuja(
 
     private fun cerrarPanel() {
         abierta = false
+        confirmando = null
         dibujar()
     }
 
@@ -104,7 +112,7 @@ class Burbuja(
         val pantalla = c.resources.displayMetrics
         val vista: View
         if (abierta) {
-            vista = panel()
+            vista = confirmando?.let { panelConfirmar(it) } ?: panel()
             val ancho = pantalla.widthPixels - Vistas.dp(c, 24)
             val maxAlto = (pantalla.heightPixels * 0.5).toInt()
             vista.measure(
@@ -188,7 +196,35 @@ class Burbuja(
         val pie = Vistas.fila(c)
         pie.addView(Vistas.boton(c, "No revisar en $nombreApp", false) { ocultar(); alExcluirApp() })
         pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
-        if (avisos.count { it.sugerencia != null } > 1) pie.addView(Vistas.boton(c, "Corregir todo", true) { alCorregirTodo() })
+        if (avisos.count { it.sugerencia != null } > 1) pie.addView(Vistas.boton(c, "Corregir todo", true) { confirmando = avisos; dibujar() })
+        col.addView(Vistas.margen(pie, c, arriba = 10))
+        return col
+    }
+
+    /** Vista previa de «Corregir todo»: cada cambio como «antes → después»; no se escribe nada hasta confirmar. */
+    private fun panelConfirmar(previstos: List<Aviso>): View {
+        val col = Vistas.columna(c)
+        col.background = Vistas.fondo(c, Vistas.NOCHE, 18, Vistas.DURAZNO)
+        col.elevation = Vistas.dp(c, 8).toFloat()
+        col.setPadding(Vistas.dp(c, 14), Vistas.dp(c, 12), Vistas.dp(c, 14), Vistas.dp(c, 12))
+        val cambios = vistaPrevia(previstos)
+        col.addView(Vistas.etiqueta(c, "II · Corregir todo (${cambios.size})"))
+        col.addView(Vistas.margen(Vistas.texto(c, "Revisa los cambios antes de aplicarlos:", 13f, Vistas.CREMA), c, arriba = 4))
+        val lista = Vistas.columna(c)
+        for (p in cambios) {
+            val linea = "«${p.antes.trim()}»  →  «${p.despues}»" + if (p.deIA) "  (Gemini)" else ""
+            lista.addView(Vistas.margen(Vistas.texto(c, linea, 14f, Vistas.BLANCO), c, arriba = 6))
+        }
+        val scroll = ScrollView(c)
+        scroll.addView(lista)
+        col.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val pie = Vistas.fila(c)
+        pie.addView(Vistas.boton(c, "Cancelar", false) { confirmando = null; dibujar() })
+        pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
+        if (cambios.isNotEmpty()) pie.addView(Vistas.boton(c, "Aplicar ${cambios.size}", true) {
+            confirmando = null
+            alCorregirTodo(previstos)
+        })
         col.addView(Vistas.margen(pie, c, arriba = 10))
         return col
     }
