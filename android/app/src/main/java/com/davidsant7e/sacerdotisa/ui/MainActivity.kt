@@ -24,6 +24,7 @@ import com.davidsant7e.sacerdotisa.Boveda
 import com.davidsant7e.sacerdotisa.Motor
 import com.davidsant7e.sacerdotisa.R
 import com.davidsant7e.sacerdotisa.motor.Aviso
+import com.davidsant7e.sacerdotisa.motor.Revisor
 import com.davidsant7e.sacerdotisa.servicio.Interruptor
 import java.util.concurrent.Executors
 
@@ -40,8 +41,12 @@ class MainActivity : Activity() {
     private lateinit var protegidas: LinearLayout
     private lateinit var estadoBancos: TextView
     private var avisosPrueba: List<Aviso> = emptyList()
+    /** Resultados de la prueba guardados por separado: lo que llegue primero no pisa a lo que llegue después. */
+    private var pruebaLocales: List<Aviso>? = null
+    private var pruebaLanguageTool: List<Aviso>? = null
     private val principal = Handler(Looper.getMainLooper())
     private val trabajo = Executors.newSingleThreadExecutor()
+    private val calculo = Executors.newSingleThreadExecutor()
     private var version = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -219,6 +224,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         trabajo.shutdownNow()
+        calculo.shutdownNow()
         super.onDestroy()
     }
 
@@ -294,16 +300,24 @@ class MainActivity : Activity() {
     private fun programarPrueba() {
         version++
         val v = version
+        pruebaLocales = null
+        pruebaLanguageTool = null
         val texto = prueba.text.toString()
         val revisor = Motor.revisor(this)
-        pintarResultados(revisor.locales(texto, ajustes.filtros()), texto)
+        val filtros = ajustes.filtros()
+        // Reglas locales en un hilo de fondo y con tope de largo (algunas son cuadráticas).
+        calculo.execute {
+            val locales = runCatching { revisor.locales(Revisor.recortar(texto, Revisor.LIMITE_LOCAL), filtros) }.getOrDefault(emptyList())
+            principal.post { if (v == version) { pruebaLocales = locales; pintarResultados(pruebaLanguageTool ?: locales, texto) } }
+        }
         if (!ajustes.languageTool || texto.isBlank()) return
         principal.postDelayed({
             if (v != version) return@postDelayed
             val idioma = ajustes.idioma
             trabajo.execute {
                 val r = runCatching { Motor.languageTool.revisar(texto, idioma) }.getOrNull() ?: return@execute
-                principal.post { if (v == version) pintarResultados(revisor.combinados(texto, r, ajustes.filtros()), texto) }
+                val combinados = runCatching { revisor.combinados(Revisor.recortar(texto, Revisor.LIMITE_LOCAL), r, filtros) }.getOrNull() ?: return@execute
+                principal.post { if (v == version) { pruebaLanguageTool = combinados; pintarResultados(combinados, texto) } }
             }
         }, 1500)
     }
@@ -333,10 +347,12 @@ class MainActivity : Activity() {
             val r = runCatching { Motor.gemini.revisar(texto, Boveda.leer(this), modelo) }
             principal.post {
                 if (v != version) return@post
-                r.onSuccess { h ->
+                r.onSuccess { rev ->
+                    val h = rev.hallazgos
                     val revisor = Motor.revisor(this)
                     pintarResultados(revisor.conIA(avisosPrueba, revisor.deIA(h)), texto)
-                    if (h.isEmpty()) Toast.makeText(this, "Gemini no encontró más errores.", Toast.LENGTH_LONG).show()
+                    if (rev.descartadas > 0) Toast.makeText(this, "${rev.descartadas} sugerencias de Gemini descartadas por no ser seguras.", Toast.LENGTH_LONG).show()
+                    else if (h.isEmpty()) Toast.makeText(this, "Gemini no encontró más errores.", Toast.LENGTH_LONG).show()
                 }.onFailure { Toast.makeText(this, "No se pudo: ${it.message}", Toast.LENGTH_LONG).show() }
             }
         }

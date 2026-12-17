@@ -54,6 +54,10 @@ class Ajustes(context: Context) {
         get() = p.getStringSet("protegidas", DEFECTO_PROTEGIDAS) ?: DEFECTO_PROTEGIDAS
         set(v) = p.edit().putStringSet("protegidas", HashSet(v)).apply()
 
+    /** Avisa cuando cambia cualquier ajuste (guardar la referencia: Android solo la guarda débilmente). */
+    fun alCambiar(oyente: SharedPreferences.OnSharedPreferenceChangeListener) = p.registerOnSharedPreferenceChangeListener(oyente)
+    fun dejarDeAvisar(oyente: SharedPreferences.OnSharedPreferenceChangeListener) = p.unregisterOnSharedPreferenceChangeListener(oyente)
+
     var apagarConBancos: Boolean
         get() = p.getBoolean("apagarConBancos", true)
         set(v) = p.edit().putBoolean("apagarConBancos", v).apply()

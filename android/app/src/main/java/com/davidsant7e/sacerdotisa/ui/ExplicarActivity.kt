@@ -13,6 +13,7 @@ import com.davidsant7e.sacerdotisa.Ajustes
 import com.davidsant7e.sacerdotisa.Boveda
 import com.davidsant7e.sacerdotisa.Motor
 import com.davidsant7e.sacerdotisa.motor.Aviso
+import com.davidsant7e.sacerdotisa.motor.Revisor
 import java.util.concurrent.Executors
 
 /**
@@ -30,6 +31,13 @@ class ExplicarActivity : Activity() {
     private var avisos: List<Aviso> = emptyList()
     private var revisandoIA = false
     private var iaHecha = false
+    /** «Corregir todo» muestra primero la vista previa y espera confirmación. */
+    private var confirmando = false
+    private var calculando = true
+    /** Resultados guardados por separado: lo que llegue primero no pisa a lo que llegue después. */
+    private var deLocales: List<Aviso>? = null
+    private var deLanguageTool: List<Aviso>? = null
+    private val calculo = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,16 +61,28 @@ class ExplicarActivity : Activity() {
         window.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
 
         val revisor = Motor.revisor(c)
-        avisos = revisor.locales(texto, ajustes.filtros())
-        pintar(if (ajustes.languageTool) "Revisando con LanguageTool…" else null)
+        val filtros = ajustes.filtros()
+        pintar(if (ajustes.languageTool) "Revisando con LanguageTool…" else "Revisando…")
+        // Reglas locales en un hilo de fondo y con tope de largo (algunas son cuadráticas).
+        calculo.execute {
+            val locales = runCatching { revisor.locales(Revisor.recortar(texto, Revisor.LIMITE_LOCAL), filtros) }.getOrDefault(emptyList())
+            principal.post {
+                if (isFinishing) return@post
+                calculando = false
+                deLocales = locales
+                avisos = revisor.conIA(deLanguageTool ?: locales, avisos.filter { a -> a.deIA })
+                pintar(if (ajustes.languageTool) "Revisando con LanguageTool…" else null)
+            }
+        }
         if (ajustes.languageTool && texto.isNotBlank()) {
             val idioma = ajustes.idioma
             trabajo.execute {
                 val r = runCatching { Motor.languageTool.revisar(texto, idioma) }
+                val combinados = r.getOrNull()?.let { lt -> runCatching { revisor.combinados(Revisor.recortar(texto, Revisor.LIMITE_LOCAL), lt, filtros) }.getOrNull() }
                 principal.post {
                     if (isFinishing) return@post
-                    r.onSuccess { avisos = revisor.conIA(revisor.combinados(texto, it, ajustes.filtros()), avisos.filter { a -> a.deIA }); pintar(null) }
-                        .onFailure { pintar("Sin conexión con LanguageTool: solo reglas del celular.") }
+                    if (combinados != null) { deLanguageTool = combinados; avisos = revisor.conIA(combinados, avisos.filter { a -> a.deIA }); pintar(null) }
+                    else pintar("Sin conexión con LanguageTool: solo reglas del celular.")
                 }
             }
         }
@@ -70,6 +90,7 @@ class ExplicarActivity : Activity() {
 
     override fun onDestroy() {
         trabajo.shutdownNow()
+        calculo.shutdownNow()
         super.onDestroy()
     }
 
@@ -77,13 +98,27 @@ class ExplicarActivity : Activity() {
         val c = this
         lista.removeAllViews()
         if (nota != null) lista.addView(Vistas.margen(Vistas.texto(c, nota, 12f, Vistas.DURAZNO), c, arriba = 8))
-        if (avisos.isEmpty()) {
+        if (avisos.isEmpty() && !calculando) {
             lista.addView(Vistas.margen(Vistas.texto(c, "✓ No encontré errores.", 15f, Vistas.BLANCO, negrita = true), c, arriba = 10))
         }
         for (a in avisos) {
             lista.addView(Vistas.margen(Vistas.tarjeta(c, a, if (soloLectura) null else { elegido -> corregir(elegido) }), c, arriba = 8))
         }
         pie.removeAllViews()
+        if (confirmando) {
+            // Vista previa de «Corregir todo»: nada vuelve a la otra app hasta confirmar.
+            val cambios = Motor.revisor(c).vistaPrevia(texto, avisos)
+            lista.removeAllViews()
+            lista.addView(Vistas.margen(Vistas.texto(c, "Revisa los cambios antes de aplicarlos:", 13f, Vistas.CREMA), c, arriba = 8))
+            for (p in cambios) {
+                val linea = "«${p.antes.trim()}»  →  «${p.despues}»" + if (p.deIA) "  (Gemini)" else ""
+                lista.addView(Vistas.margen(Vistas.texto(c, linea, 14f, Vistas.BLANCO), c, arriba = 6))
+            }
+            pie.addView(Vistas.boton(c, "Cancelar", false) { confirmando = false; pintar(null) })
+            pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
+            if (cambios.isNotEmpty()) pie.addView(Vistas.boton(c, "Aplicar ${cambios.size}", true) { devolver(Motor.revisor(c).corregirTodo(texto, avisos)) })
+            return
+        }
         pie.addView(Vistas.boton(c, "Cerrar", false) { finish() })
         pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
         if (Boveda.hay(c) && !iaHecha && !revisandoIA && texto.isNotBlank()) {
@@ -91,7 +126,7 @@ class ExplicarActivity : Activity() {
             pie.addView(View(c), LinearLayout.LayoutParams(Vistas.dp(c, 8), 1))
         }
         if (!soloLectura && avisos.any { it.sugerencia != null }) {
-            pie.addView(Vistas.boton(c, "Corregir todo", true) { devolver(Motor.revisor(c).corregirTodo(texto, avisos)) })
+            pie.addView(Vistas.boton(c, "Corregir todo", true) { confirmando = true; pintar(null) })
         }
     }
 
@@ -106,10 +141,12 @@ class ExplicarActivity : Activity() {
                 if (isFinishing) return@post
                 revisandoIA = false
                 iaHecha = true
-                r.onSuccess { h ->
+                r.onSuccess { rev ->
+                    val h = rev.hallazgos
                     val revisor = Motor.revisor(this)
                     avisos = revisor.conIA(avisos, revisor.deIA(h))
-                    pintar(if (h.isEmpty()) "✓ Gemini leyó todo el texto y no encontró más errores." else null)
+                    val nota = if (rev.descartadas > 0) " (${rev.descartadas} sugerencias descartadas por no ser seguras)" else ""
+                    pintar(if (h.isEmpty()) "✓ Gemini leyó todo el texto y no encontró más errores.$nota" else if (nota.isNotEmpty()) nota.trim() else null)
                 }.onFailure { pintar("No se pudo revisar con Gemini: ${it.message}") }
             }
         }

@@ -67,7 +67,7 @@ class Revisor(private val datos: Datos) {
         val titulo = if (h.tipo.lowercase() == "coma") "Coma" else datos.categoria(cat).titulo
         Aviso(
             Match(h.offset, h.length, "", listOf(h.sugerencia), "GEMINI_${h.tipo.uppercase()}", "", cat),
-            Explicacion(cat, titulo, h.porque, "", h.original, listOf(h.sugerencia)),
+            Explicacion(cat, titulo, "Según Gemini: “${h.porque}”", "", h.original, listOf(h.sugerencia)),
             deLanguageTool = false,
             deIA = true,
         )
@@ -102,6 +102,21 @@ class Revisor(private val datos: Datos) {
         }
     }
 
+    companion object {
+        /** Largo máximo de texto para las reglas locales (algunas son cuadráticas). */
+        const val LIMITE_LOCAL = 4000
+
+        /**
+         * Recorta el texto al tope sin dejar una frase a medias (corta en el último salto de línea o
+         * signo de fin de frase). Los desplazamientos de lo que se encuentre siguen valiendo para el texto entero.
+         */
+        fun recortar(texto: String, tope: Int): String {
+            if (texto.length <= tope) return texto
+            val corte = texto.lastIndexOfAny(charArrayOf('\n', '.', '!', '?', '…'), tope - 1)
+            return texto.substring(0, if (corte > tope / 2) corte + 1 else tope)
+        }
+    }
+
     /** Aplica una sugerencia y devuelve el texto nuevo y dónde queda el cursor. */
     fun corregir(texto: String, aviso: Aviso): Pair<String, Int>? {
         val valor = aviso.sugerencia ?: return null
@@ -110,8 +125,28 @@ class Revisor(private val datos: Datos) {
         return Explicador.aplicar(texto, listOf(Cambio(m.offset, m.length, valor))) to (m.offset + valor.length)
     }
 
-    /** Aplica todas las sugerencias que no se pisan entre sí. */
+    /** Los avisos que de verdad se pueden aplicar ahora: con sugerencia, sin pisarse y con el texto original donde dicen. */
+    private fun aplicables(texto: String, avisos: List<Aviso>): List<Aviso> {
+        val validos = avisos.filter { a ->
+            val m = a.match
+            a.sugerencia != null && m.offset >= 0 && m.length >= 0 && m.length <= texto.length - m.offset &&
+                texto.regionMatches(m.offset, a.explicacion.original, 0, m.length) && m.length == a.explicacion.original.length
+        }
+        val libres = ReglasLocales.sinSolapes(validos.map { it.match })
+        return validos.filter { v -> libres.any { it === v.match } }
+    }
+
+    /**
+     * Qué cambiaría «Corregir todo»: cada cambio como «antes → después», para mostrarlo y pedir
+     * confirmación antes de escribir en el campo. Es exactamente lo que aplica [corregirTodo].
+     */
+    fun vistaPrevia(texto: String, avisos: List<Aviso>): List<Previa> =
+        aplicables(texto, avisos).map { Previa(it.explicacion.original, it.sugerencia!!, it.deIA) }
+
+    /** Un cambio de la vista previa de «Corregir todo». */
+    data class Previa(val antes: String, val despues: String, val deIA: Boolean)
+
+    /** Aplica todas las sugerencias que no se pisan entre sí (y que siguen donde estaban en el texto). */
     fun corregirTodo(texto: String, avisos: List<Aviso>): String =
-        Explicador.aplicar(texto, ReglasLocales.sinSolapes(avisos.filter { it.sugerencia != null }.map { it.match })
-            .map { Cambio(it.offset, it.length, it.replacements.first()) })
+        Explicador.aplicar(texto, aplicables(texto, avisos).map { Cambio(it.match.offset, it.match.length, it.sugerencia!!) })
 }
