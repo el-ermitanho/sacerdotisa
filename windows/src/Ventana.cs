@@ -218,7 +218,23 @@ namespace Sacerdotisa
                 Padding = new Padding(ArcanosEspacios.Esp2, 2, ArcanosEspacios.Esp2, 2), Margin = new Padding(0, 0, ArcanosEspacios.Esp2, ArcanosEspacios.Esp2),
             };
             b.FlatAppearance.BorderColor = principal ? Paleta.Primario : Paleta.BordeControl;
+            b.Paint += PintarDesactivado;
             return b;
+        }
+
+        /// <summary>Desactivado, Windows pinta el texto en gris y casi no se lee (peor en oscuro): se dibuja con la paleta.</summary>
+        static void PintarDesactivado(object sender, PaintEventArgs e)
+        {
+            var b = (Button)sender;
+            if (b.Enabled) return;
+            using (var fondo = new SolidBrush(Paleta.SuperficieAlta))
+            using (var borde = new Pen(Paleta.Borde))
+            {
+                e.Graphics.FillRectangle(fondo, b.ClientRectangle);
+                e.Graphics.DrawRectangle(borde, 0, 0, b.Width - 1, b.Height - 1);
+            }
+            TextRenderer.DrawText(e.Graphics, b.Text, b.Font, b.ClientRectangle, Paleta.TintaTenue,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -295,6 +311,7 @@ namespace Sacerdotisa
         public static readonly Color Fondo = Oscuro ? ArcanosColores.Oscuro.Fondo : ArcanosColores.Claro.Fondo;
         public static readonly Color Superficie = Oscuro ? ArcanosColores.Oscuro.Superficie : ArcanosColores.Claro.Superficie;
         public static readonly Color SuperficieAlta = Oscuro ? ArcanosColores.Oscuro.SuperficieAlta : ArcanosColores.Claro.SuperficieAlta;
+        public static readonly Color Borde = Oscuro ? ArcanosColores.Oscuro.Borde : ArcanosColores.Claro.Borde;
         public static readonly Color BordeControl = Oscuro ? ArcanosColores.Oscuro.BordeControl : ArcanosColores.Claro.BordeControl;
         public static readonly Color Tinta = Oscuro ? ArcanosColores.Oscuro.Tinta : ArcanosColores.Claro.Tinta;
         public static readonly Color TintaTenue = Oscuro ? ArcanosColores.Oscuro.TintaTenue : ArcanosColores.Claro.TintaTenue;
