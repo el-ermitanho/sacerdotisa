@@ -198,7 +198,7 @@ class ExplicarActivity : ComponentActivity() {
         if (avisos.isEmpty() && !calculando) {
             Text("✓ No encontré errores.", style = Arcanos.estilos.cuerpoFuerte, color = Arcanos.colores.exito)
         }
-        for (a in avisos) TarjetaAviso(a, if (soloLectura) null else { elegido -> corregir(elegido) })
+        for (a in avisos) TarjetaAviso(a, if (soloLectura) null else { elegido -> corregir(elegido) }, sobreHoja = true)
     }
 
     @Composable

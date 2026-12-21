@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -110,11 +112,19 @@ fun Plegable(pregunta: String, contenido: @Composable () -> Unit) {
     }
 }
 
-/** Tarjeta de un aviso: tipo, «original» → «sugerencia», el porqué y (si hay) el botón «Corregir». */
+/**
+ * Tarjeta de un aviso: tipo, «original» → «sugerencia», el porqué y (si hay) el botón «Corregir».
+ * Sobre una hoja (el diálogo «Explicar») va en superficie-alta para que se distinga de ella.
+ */
 @Composable
-fun TarjetaAviso(a: Aviso, alCorregir: ((Aviso) -> Unit)?) {
+fun TarjetaAviso(a: Aviso, alCorregir: ((Aviso) -> Unit)?, sobreHoja: Boolean = false) {
     val e = a.explicacion
-    Card(Modifier.fillMaxWidth()) {
+    val colores = if (sobreHoja) CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // superficie-alta coincide con surfaceVariant y Material daría tinta tenue: el texto va en tinta.
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) else CardDefaults.cardColors()
+    Card(Modifier.fillMaxWidth(), colors = colores) {
         Column(
             verticalArrangement = Arrangement.spacedBy(ArcanosEspacios.Esp1),
             modifier = Modifier.padding(ArcanosEspacios.Esp4),
@@ -134,9 +144,21 @@ fun TarjetaAviso(a: Aviso, alCorregir: ((Aviso) -> Unit)?) {
             }
             if (alCorregir != null && a.sugerencia != null) {
                 Row(Modifier.fillMaxWidth().padding(top = ArcanosEspacios.Esp2), horizontalArrangement = Arrangement.End) {
-                    FilledTonalButton(onClick = { alCorregir(a) }) { Text("Corregir") }
+                    BotonTonal(onClick = { alCorregir(a) }, texto = "Corregir")
                 }
             }
         }
     }
+}
+
+/** Botón tonal de Arcanos UI: contenedor-primario (Material lo pondría en el contenedor de acento). */
+@Composable
+fun BotonTonal(onClick: () -> Unit, texto: String) {
+    FilledTonalButton(
+        onClick = onClick,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) { Text(texto) }
 }

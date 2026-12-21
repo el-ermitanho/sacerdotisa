@@ -38,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -236,8 +235,9 @@ class MainActivity : ComponentActivity() {
                     Modifier
                         .widthIn(max = ArcanosTamanos.AnchoTexto)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        // Primero el espacio de las barras: el contenido se desliza por debajo de ellas, no detrás.
                         .safeDrawingPadding()
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = ArcanosEspacios.Esp4)
                         .padding(top = ArcanosEspacios.Esp4, bottom = ArcanosEspacios.Esp8),
                 ) {
@@ -332,7 +332,7 @@ class MainActivity : ComponentActivity() {
         if (r != null) {
             Column(Modifier.padding(top = ArcanosEspacios.Esp2), verticalArrangement = Arrangement.spacedBy(ArcanosEspacios.Esp2)) {
                 if (r.isEmpty()) Text("✓ Sin avisos.", color = Arcanos.colores.exito)
-                for (a in r) TarjetaAviso(a) { corregirPrueba(it) }
+                for (a in r) TarjetaAviso(a, alCorregir = { corregirPrueba(it) })
             }
         }
     }
@@ -431,13 +431,13 @@ class MainActivity : ComponentActivity() {
             horizontalArrangement = Arrangement.spacedBy(ArcanosEspacios.Esp2),
             modifier = Modifier.padding(top = ArcanosEspacios.Esp2),
         ) {
-            FilledTonalButton(onClick = {
+            BotonTonal(onClick = {
                 if (clave.isNotBlank()) Boveda.guardar(this@MainActivity, clave.trim())
                 ajustes.modeloGemini = modelo
                 clave = ""
                 hayClave = Boveda.hay(this@MainActivity)
                 Toast.makeText(this@MainActivity, "Guardado", Toast.LENGTH_SHORT).show()
-            }) { Text("Guardar") }
+            }, texto = "Guardar")
             TextButton(onClick = { Boveda.borrar(this@MainActivity); hayClave = Boveda.hay(this@MainActivity) }) { Text("Borrar clave") }
         }
     }
