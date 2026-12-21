@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="noche">#FF1F2A5C</color>
-    <color name="durazno">#FFF4A582</color>
-    <color name="ic_launcher_background">#FF1F2A5C</color>
+    <!-- Fondo del ícono: el azul noche de Arcanos UI (arcanos_noche). -->
+    <color name="ic_launcher_background">@color/arcanos_noche</color>
 </resources>

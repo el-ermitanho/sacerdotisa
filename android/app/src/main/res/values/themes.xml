@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Tema" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorPrimary">@color/noche</item>
-        <item name="android:colorAccent">@color/durazno</item>
-        <item name="android:windowBackground">@color/noche</item>
-        <item name="android:colorControlActivated">@color/durazno</item>
+    <!-- La interfaz la dibuja Compose con ArcanosTema; esto solo pinta la ventana mientras arranca.
+         Los colores arcanos_* traen su variante oscura (values-night) desde el submódulo. -->
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/arcanos_fondo</item>
     </style>
 
-    <style name="Tema.Dialogo" parent="android:Theme.Material.Dialog.NoActionBar">
-        <item name="android:colorAccent">@color/durazno</item>
+    <style name="Tema.Dialogo" parent="android:Theme.Material.Light.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
     </style>
