@@ -10,7 +10,7 @@ param([switch]$Consola)
 
 $ErrorActionPreference = "Stop"
 
-$fuentes = @("Explicador.cs", "Ventana.cs", "App.cs", "Program.cs") | ForEach-Object { Join-Path $PSScriptRoot "src\$_" }
+$fuentes = @("ArcanosColores.cs", "Explicador.cs", "Ventana.cs", "App.cs", "Program.cs") | ForEach-Object { Join-Path $PSScriptRoot "src\$_" }
 $icono = Join-Path $PSScriptRoot "assets\sacerdotisa.ico"
 $datos = Join-Path $PSScriptRoot "..\extension\datos\explicaciones.json"
 $bin = Join-Path $env:LOCALAPPDATA "Sacerdotisa"

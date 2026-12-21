@@ -1,4 +1,5 @@
-﻿// Ventana de resultados de La Sacerdotisa (duotono azul noche + durazno).
+﻿// Ventana de resultados de La Sacerdotisa, con los colores y letras de Arcanos UI
+// (claro u oscuro según el tema de Windows).
 
 using System;
 using System.Collections.Generic;
@@ -6,20 +7,16 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using Arcanos.UI;
+using Microsoft.Win32;
 
 namespace Sacerdotisa
 {
     public class VentanaRevision : Form
     {
-        public static readonly Color Noche = Color.FromArgb(0x1f, 0x2a, 0x5c);
-        public static readonly Color NocheClara = Color.FromArgb(0x2b, 0x38, 0x73);
-        public static readonly Color Durazno = Color.FromArgb(0xf4, 0xa5, 0x82);
-        public static readonly Color Crema = Color.FromArgb(0xfb, 0xe9, 0xdf);
-        public static readonly Color Gris = Color.FromArgb(0xb9, 0xb1, 0xcf);
-        public static readonly Color Rojo = Color.FromArgb(0x9e, 0x3b, 0x4f);
         const int Ancho = 520;
 
-        readonly FlowLayoutPanel lista;
+        readonly FlowLayoutPanel raiz, lista;
         readonly Label estado;
         readonly Button btnReemplazar, btnCopiar;
         readonly Dictionary<int, string> elegidos = new Dictionary<int, string>();
@@ -38,29 +35,30 @@ namespace Sacerdotisa
             StartPosition = FormStartPosition.Manual;
             TopMost = true;
             KeyPreview = true;
-            BackColor = Noche;
-            ForeColor = Color.White;
-            Font = new Font("Segoe UI", 10f);
+            BackColor = Paleta.Fondo;
+            ForeColor = Paleta.Tinta;
+            Font = Paleta.Fuente(ArcanosTipos.Cuerpo);
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(Ancho + 40, 200);
 
-            var raiz = new FlowLayoutPanel
+            raiz = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.TopDown, WrapContents = false, Dock = DockStyle.Fill,
-                Padding = new Padding(20, 14, 20, 14), BackColor = Noche, AutoScroll = false,
+                Padding = new Padding(ArcanosEspacios.Esp6, ArcanosEspacios.Esp4, ArcanosEspacios.Esp6, ArcanosEspacios.Esp4),
+                BackColor = Paleta.Fondo, AutoScroll = false,
             };
-            raiz.Controls.Add(Etiqueta("II · LA SACERDOTISA", new Font("Segoe UI", 8.5f, FontStyle.Bold), Durazno, new Padding(0, 0, 0, 6)));
-            estado = Etiqueta("Revisando…", Font, Crema, new Padding(0, 0, 0, 8));
+            raiz.Controls.Add(Etiqueta("II · La Sacerdotisa", Paleta.Fuente(ArcanosTipos.CartaNumero), Paleta.AcentoTexto, new Padding(0, 0, 0, ArcanosEspacios.Esp2)));
+            estado = Etiqueta("Revisando…", Font, Paleta.Tinta, new Padding(0, 0, 0, ArcanosEspacios.Esp2));
             raiz.Controls.Add(estado);
 
             lista = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true,
-                Width = Ancho + 4, Height = 10, BackColor = Noche, Margin = new Padding(0),
+                Width = Ancho + 4, Height = 10, BackColor = Paleta.Fondo, Margin = new Padding(0),
             };
             raiz.Controls.Add(lista);
 
-            var fila = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, Margin = new Padding(0, 10, 0, 0), BackColor = Noche };
+            var fila = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, Margin = new Padding(0, ArcanosEspacios.Esp3, 0, 0), BackColor = Paleta.Fondo };
             btnReemplazar = Boton("Reemplazar en el texto", true);
             btnCopiar = Boton("Copiar corregido", false);
             var btnCerrar = Boton("Cerrar  (Esc)", false);
@@ -74,8 +72,8 @@ namespace Sacerdotisa
 
             var pie = new LinkLabel
             {
-                Text = "Revisado con LanguageTool", AutoSize = true, LinkColor = Durazno, ActiveLinkColor = Crema,
-                ForeColor = Gris, Font = new Font("Segoe UI", 8.5f), Margin = new Padding(0, 8, 0, 0), BackColor = Noche,
+                Text = "Revisado con LanguageTool", AutoSize = true, LinkColor = Paleta.AcentoTexto, ActiveLinkColor = Paleta.AcentoTexto,
+                ForeColor = Paleta.TintaTenue, Font = Paleta.Fuente(ArcanosTipos.Nota), Margin = new Padding(0, ArcanosEspacios.Esp2, 0, 0), BackColor = Paleta.Fondo,
             };
             pie.LinkArea = new LinkArea(13, 12);
             pie.LinkClicked += delegate { try { Process.Start("https://languagetool.org"); } catch (Exception) { } };
@@ -102,10 +100,11 @@ namespace Sacerdotisa
             if (items.Count == 0)
             {
                 estado.Text = "✓  No encontré errores en el texto." + (idioma != null ? "  ·  " + idioma : "");
-                estado.ForeColor = Durazno;
+                estado.ForeColor = Paleta.Exito;
             }
             else
             {
+                estado.ForeColor = Paleta.Tinta;
                 estado.Text = items.Count + (items.Count == 1 ? " cosa para revisar" : " cosas para revisar") + (idioma != null ? "  ·  " + idioma : "");
                 for (int i = 0; i < items.Count; i++) lista.Controls.Add(Tarjeta(i));
             }
@@ -131,11 +130,12 @@ namespace Sacerdotisa
             var e = items[indice];
             var t = new FlowLayoutPanel
             {
-                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, BackColor = NocheClara,
-                Padding = new Padding(12, 10, 12, 10), Margin = new Padding(0, 0, 0, 8), Width = Ancho - 20,
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, BackColor = Paleta.Superficie,
+                Padding = new Padding(ArcanosEspacios.Esp3, ArcanosEspacios.Esp3, ArcanosEspacios.Esp3, ArcanosEspacios.Esp3),
+                Margin = new Padding(0, 0, 0, ArcanosEspacios.Esp2), Width = Ancho - 20,
             };
-            var chip = Etiqueta(" " + e.Titulo + " ", new Font("Segoe UI", 8.5f, FontStyle.Bold), Noche, new Padding(0, 0, 0, 6));
-            chip.BackColor = Durazno;
+            var chip = Etiqueta(" " + e.Titulo + " ", Paleta.Fuente(ArcanosTipos.Etiqueta), Paleta.SobreContenedorAcento, new Padding(0, 0, 0, ArcanosEspacios.Esp2));
+            chip.BackColor = Paleta.ContenedorAcento;
             t.Controls.Add(chip);
 
             // fragmento con el error resaltado
@@ -143,25 +143,25 @@ namespace Sacerdotisa
             var antes = (ini > 0 ? "…" : "") + texto.Substring(ini, e.Offset - ini);
             var error = e.Length > 0 ? texto.Substring(e.Offset, e.Length) : "␣";
             var despues = texto.Substring(e.Offset + e.Length, fin - e.Offset - e.Length) + (fin < texto.Length ? "…" : "");
-            var frag = new Fragmento(Limpio(antes), Limpio(error), Limpio(despues), new Font("Segoe UI", 10.5f), Ancho - 50)
+            var frag = new Fragmento(Limpio(antes), Limpio(error), Limpio(despues), Font, Ancho - 50)
             {
-                BackColor = NocheClara, ForeColor = Color.White, Margin = new Padding(0, 0, 0, 4),
+                BackColor = Paleta.Superficie, ForeColor = Paleta.Tinta, Margin = new Padding(0, 0, 0, ArcanosEspacios.Esp1),
             };
             t.Controls.Add(frag);
 
-            t.Controls.Add(Etiqueta("Por qué: " + e.Porque, Font, Crema, new Padding(0, 0, 0, 4), Ancho - 50));
+            t.Controls.Add(Etiqueta("Por qué: " + e.Porque, Font, Paleta.Tinta, new Padding(0, 0, 0, ArcanosEspacios.Esp1), Ancho - 50));
             if (e.Mensaje.Length > 0)
-                t.Controls.Add(Etiqueta("LanguageTool: " + e.Mensaje, new Font("Segoe UI", 8.5f), Gris, new Padding(0, 0, 0, 6), Ancho - 50));
+                t.Controls.Add(Etiqueta("LanguageTool: " + e.Mensaje, Paleta.Fuente(ArcanosTipos.Secundario), Paleta.TintaTenue, new Padding(0, 0, 0, ArcanosEspacios.Esp2), Ancho - 50));
 
             if (e.Sugerencias.Count > 0)
             {
-                var fila = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, MaximumSize = new Size(Ancho - 50, 0), BackColor = NocheClara, Margin = new Padding(0) };
+                var fila = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, MaximumSize = new Size(Ancho - 50, 0), BackColor = Paleta.Superficie, Margin = new Padding(0) };
                 Button activo = null;
                 foreach (var s in e.Sugerencias.Take(5))
                 {
                     var valor = s;
                     var b = Boton(valor.Length == 0 ? "(quitar)" : valor, false);
-                    b.BackColor = NocheClara;
+                    Pintar(b, false);
                     b.Click += delegate
                     {
                         if (activo == b) { Pintar(b, false); activo = null; elegidos.Remove(indice); }
@@ -183,8 +183,9 @@ namespace Sacerdotisa
 
         static void Pintar(Button b, bool elegido)
         {
-            b.BackColor = elegido ? Durazno : NocheClara;
-            b.ForeColor = elegido ? Noche : Durazno;
+            b.BackColor = elegido ? Paleta.Primario : Paleta.SuperficieAlta;
+            b.ForeColor = elegido ? Paleta.SobrePrimario : Paleta.Tinta;
+            b.FlatAppearance.BorderColor = elegido ? Paleta.Primario : Paleta.BordeControl;
         }
 
         /// <summary>Alto según el contenido (hasta el 70 % de la pantalla) y centrado donde está el mouse.</summary>
@@ -193,9 +194,12 @@ namespace Sacerdotisa
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
             int altoLista = 0;
             foreach (Control c in lista.Controls) altoLista += c.PreferredSize.Height + c.Margin.Vertical;
-            int maxLista = (int)(area.Height * 0.7) - 160;
+            // alto del resto (título, estado, botones, pie): medido, porque depende de la letra y del ppp
+            int resto = raiz.Padding.Vertical + lista.Margin.Vertical;
+            foreach (Control c in raiz.Controls) if (c != lista) resto += c.PreferredSize.Height + c.Margin.Vertical;
+            int maxLista = (int)(area.Height * 0.7) - resto;
             lista.Height = Math.Max(0, Math.Min(altoLista + 2, maxLista));
-            ClientSize = new Size(Ancho + 44, lista.Height + 150 + (estado.PreferredHeight > 24 ? estado.PreferredHeight - 18 : 0));
+            ClientSize = new Size(Ancho + 2 * ArcanosEspacios.Esp6 + 4, lista.Height + resto);
             Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + Math.Max(10, (area.Height - Height) / 3));
         }
 
@@ -209,10 +213,11 @@ namespace Sacerdotisa
             var b = new Button
             {
                 Text = t, AutoSize = true, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, UseMnemonic = false,
-                BackColor = principal ? Durazno : Noche, ForeColor = principal ? Noche : Durazno,
-                Padding = new Padding(8, 2, 8, 2), Margin = new Padding(0, 0, 8, 6),
+                Font = Paleta.Fuente(ArcanosTipos.Etiqueta),
+                BackColor = principal ? Paleta.Primario : Paleta.Fondo, ForeColor = principal ? Paleta.SobrePrimario : Paleta.AcentoTexto,
+                Padding = new Padding(ArcanosEspacios.Esp2, 2, ArcanosEspacios.Esp2, 2), Margin = new Padding(0, 0, ArcanosEspacios.Esp2, ArcanosEspacios.Esp2),
             };
-            b.FlatAppearance.BorderColor = Durazno;
+            b.FlatAppearance.BorderColor = principal ? Paleta.Primario : Paleta.BordeControl;
             return b;
         }
     }
@@ -253,7 +258,7 @@ namespace Sacerdotisa
         {
             const TextFormatFlags f = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
             int x = 0, y = 0, alto = TextRenderer.MeasureText("Ag", Font, Size.Empty, f).Height;
-            using (var resaltado = new SolidBrush(VentanaRevision.Rojo))
+            using (var resaltado = new SolidBrush(Paleta.ContenedorError))
             using (var negrita = new Font(Font, FontStyle.Bold))
             {
                 // MeasureText ignora los espacios del final: el ancho del espacio se mide aparte.
@@ -268,7 +273,7 @@ namespace Sacerdotisa
                     if (g != null && palabra.Length > 0)
                     {
                         if (t.Value) g.FillRectangle(resaltado, x - 1, y, wPalabra + 2, alto);
-                        TextRenderer.DrawText(g, palabra, fuente, new Point(x, y), ForeColor, f);
+                        TextRenderer.DrawText(g, palabra, fuente, new Point(x, y), t.Value ? Paleta.SobreContenedorError : ForeColor, f);
                     }
                     x += wPalabra + espacios * espacio;
                 }
@@ -280,6 +285,52 @@ namespace Sacerdotisa
         {
             e.Graphics.Clear(BackColor);
             Acomodar(e.Graphics);
+        }
+    }
+
+    /// <summary>Colores de Arcanos UI según el tema de Windows (claro u oscuro) y letras con respaldo.</summary>
+    static class Paleta
+    {
+        public static readonly bool Oscuro = WindowsOscuro();
+        public static readonly Color Fondo = Oscuro ? ArcanosColores.Oscuro.Fondo : ArcanosColores.Claro.Fondo;
+        public static readonly Color Superficie = Oscuro ? ArcanosColores.Oscuro.Superficie : ArcanosColores.Claro.Superficie;
+        public static readonly Color SuperficieAlta = Oscuro ? ArcanosColores.Oscuro.SuperficieAlta : ArcanosColores.Claro.SuperficieAlta;
+        public static readonly Color BordeControl = Oscuro ? ArcanosColores.Oscuro.BordeControl : ArcanosColores.Claro.BordeControl;
+        public static readonly Color Tinta = Oscuro ? ArcanosColores.Oscuro.Tinta : ArcanosColores.Claro.Tinta;
+        public static readonly Color TintaTenue = Oscuro ? ArcanosColores.Oscuro.TintaTenue : ArcanosColores.Claro.TintaTenue;
+        public static readonly Color Primario = Oscuro ? ArcanosColores.Oscuro.Primario : ArcanosColores.Claro.Primario;
+        public static readonly Color SobrePrimario = Oscuro ? ArcanosColores.Oscuro.SobrePrimario : ArcanosColores.Claro.SobrePrimario;
+        public static readonly Color AcentoTexto = Oscuro ? ArcanosColores.Oscuro.AcentoTexto : ArcanosColores.Claro.AcentoTexto;
+        public static readonly Color ContenedorAcento = Oscuro ? ArcanosColores.Oscuro.ContenedorAcento : ArcanosColores.Claro.ContenedorAcento;
+        public static readonly Color SobreContenedorAcento = Oscuro ? ArcanosColores.Oscuro.SobreContenedorAcento : ArcanosColores.Claro.SobreContenedorAcento;
+        public static readonly Color ContenedorError = Oscuro ? ArcanosColores.Oscuro.ContenedorError : ArcanosColores.Claro.ContenedorError;
+        public static readonly Color SobreContenedorError = Oscuro ? ArcanosColores.Oscuro.SobreContenedorError : ArcanosColores.Claro.SobreContenedorError;
+        public static readonly Color Exito = Oscuro ? ArcanosColores.Oscuro.Exito : ArcanosColores.Claro.Exito;
+
+        /// <summary>La letra del estilo; si su familia no está instalada (Windows 10 sin Segoe UI Variable), Segoe UI.</summary>
+        public static Font Fuente(ArcanosEstilo estilo)
+        {
+            var familia = Instalada(estilo.Familia) ? estilo.Familia : "Segoe UI";
+            return new Font(familia, estilo.TamanoPt, estilo.Negrita ? FontStyle.Bold : FontStyle.Regular);
+        }
+
+        static bool Instalada(string familia)
+        {
+            try { using (new FontFamily(familia)) return true; }
+            catch (ArgumentException) { return false; }
+        }
+
+        static bool WindowsOscuro()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    var v = k == null ? null : k.GetValue("AppsUseLightTheme");
+                    return v is int && (int)v == 0;
+                }
+            }
+            catch (Exception) { return false; }
         }
     }
 }
