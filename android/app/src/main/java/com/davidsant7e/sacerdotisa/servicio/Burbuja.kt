@@ -11,9 +11,10 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import com.davidsant7e.sacerdotisa.servicio.PiezasBurbuja as Vistas
+import com.davidsant7e.sacerdotisa.R
 import com.davidsant7e.sacerdotisa.motor.Aviso
 import com.davidsant7e.sacerdotisa.motor.Revisor
-import com.davidsant7e.sacerdotisa.ui.Vistas
 
 /**
  * La burbuja flotante: pequeña («II · 2») junto al campo donde escribes; al tocarla se abre
@@ -147,9 +148,12 @@ class Burbuja(
             n == 0 -> "II  ·  revisar texto"
             else -> "II  ·  $n ${if (n == 1) "aviso" else "avisos"}"
         }
-        val t = Vistas.texto(c, etiqueta, 13f, Vistas.NOCHE, negrita = true)
-        t.background = Vistas.fondo(c, Vistas.DURAZNO, 18)
-        t.setPadding(Vistas.dp(c, 14), Vistas.dp(c, 7), Vistas.dp(c, 14), Vistas.dp(c, 7))
+        // El chip es durazno con texto noche en claro y en oscuro: la marca, siempre igual.
+        val t = Vistas.texto(c, etiqueta, R.dimen.arcanos_texto_etiqueta, R.color.arcanos_noche, negrita = true)
+        t.background = Vistas.fondo(c, R.color.arcanos_durazno, R.dimen.arcanos_radio_pill)
+        t.gravity = Gravity.CENTER
+        t.minHeight = Vistas.px(c, R.dimen.arcanos_toque_min)
+        t.setPadding(Vistas.px(c, R.dimen.arcanos_esp_4), 0, Vistas.px(c, R.dimen.arcanos_esp_4), 0)
         t.elevation = Vistas.dp(c, 6).toFloat()
         t.contentDescription = if (n == 0) "La Sacerdotisa: revisar el texto completo." else "La Sacerdotisa: $n avisos. Toca para ver por qué."
         t.setOnClickListener { abierta = true; dibujar() }
@@ -157,16 +161,15 @@ class Burbuja(
     }
 
     private fun panel(): View {
-        val col = Vistas.columna(c)
-        col.background = Vistas.fondo(c, Vistas.NOCHE, 18, Vistas.DURAZNO)
-        col.elevation = Vistas.dp(c, 8).toFloat()
-        col.setPadding(Vistas.dp(c, 14), Vistas.dp(c, 12), Vistas.dp(c, 14), Vistas.dp(c, 12))
+        val col = hoja()
 
         val cabeza = Vistas.fila(c)
-        val titulo = Vistas.etiqueta(c, "II · La Sacerdotisa")
+        val titulo = Vistas.texto(c, "II · La Sacerdotisa", R.dimen.arcanos_texto_titulo_seccion, negrita = true)
         cabeza.addView(titulo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val cerrar = Vistas.texto(c, "✕", 18f, Vistas.DURAZNO)
-        cerrar.setPadding(Vistas.dp(c, 12), Vistas.dp(c, 4), Vistas.dp(c, 4), Vistas.dp(c, 4))
+        val cerrar = Vistas.texto(c, "✕", R.dimen.arcanos_texto_titulo_seccion, R.color.arcanos_tinta_tenue)
+        cerrar.gravity = Gravity.CENTER
+        cerrar.minWidth = Vistas.px(c, R.dimen.arcanos_toque_min)
+        cerrar.minHeight = Vistas.px(c, R.dimen.arcanos_toque_min)
         cerrar.contentDescription = "Cerrar"
         cerrar.setOnClickListener { cerrarPanel() }
         cabeza.addView(cerrar)
@@ -175,18 +178,18 @@ class Burbuja(
         // Revisión del texto completo (comas, concordancia, sentido) con Gemini, solo si la pides.
         if (ofrecerIA || estadoIA != null) {
             val fila = Vistas.fila(c)
-            val nota = Vistas.texto(c, estadoIA ?: "¿Comas, concordancia o una frase rara? Revisa todo el texto.", 13f, Vistas.CREMA)
+            val nota = Vistas.texto(c, estadoIA ?: "¿Comas, concordancia o una frase rara? Revisa todo el texto.", R.dimen.arcanos_texto_secundario, R.color.arcanos_tinta_tenue)
             fila.addView(nota, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             if (ofrecerIA && !revisandoIA) {
                 val b = Vistas.boton(c, "Revisar texto completo", false) { alRevisarCompleto() }
                 fila.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                    .also { it.marginStart = Vistas.dp(c, 8) })
+                    .also { it.marginStart = Vistas.px(c, R.dimen.arcanos_esp_2) })
             }
-            col.addView(Vistas.margen(fila, c, arriba = 6))
+            col.addView(Vistas.margen(fila, c, R.dimen.arcanos_esp_2))
         }
 
         val lista = Vistas.columna(c)
-        for (a in avisos) lista.addView(Vistas.margen(Vistas.tarjeta(c, a) { alCorregir(it) }, c, arriba = 8))
+        for (a in avisos) lista.addView(Vistas.margen(Vistas.tarjeta(c, a) { alCorregir(it) }, c, R.dimen.arcanos_esp_2))
         val scroll = ScrollView(c)
         scroll.addView(lista)
         col.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).also {
@@ -197,23 +200,20 @@ class Burbuja(
         pie.addView(Vistas.boton(c, "No revisar en $nombreApp", false) { ocultar(); alExcluirApp() })
         pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
         if (avisos.count { it.sugerencia != null } > 1) pie.addView(Vistas.boton(c, "Corregir todo", true) { confirmando = avisos; dibujar() })
-        col.addView(Vistas.margen(pie, c, arriba = 10))
+        col.addView(Vistas.margen(pie, c, R.dimen.arcanos_esp_3))
         return col
     }
 
     /** Vista previa de «Corregir todo»: cada cambio como «antes → después»; no se escribe nada hasta confirmar. */
     private fun panelConfirmar(previstos: List<Aviso>): View {
-        val col = Vistas.columna(c)
-        col.background = Vistas.fondo(c, Vistas.NOCHE, 18, Vistas.DURAZNO)
-        col.elevation = Vistas.dp(c, 8).toFloat()
-        col.setPadding(Vistas.dp(c, 14), Vistas.dp(c, 12), Vistas.dp(c, 14), Vistas.dp(c, 12))
+        val col = hoja()
         val cambios = vistaPrevia(previstos)
-        col.addView(Vistas.etiqueta(c, "II · Corregir todo (${cambios.size})"))
-        col.addView(Vistas.margen(Vistas.texto(c, "Revisa los cambios antes de aplicarlos:", 13f, Vistas.CREMA), c, arriba = 4))
+        col.addView(Vistas.texto(c, "II · Corregir todo (${cambios.size})", R.dimen.arcanos_texto_titulo_seccion, negrita = true))
+        col.addView(Vistas.margen(Vistas.texto(c, "Revisa los cambios antes de aplicarlos:", R.dimen.arcanos_texto_secundario, R.color.arcanos_tinta_tenue), c, R.dimen.arcanos_esp_1))
         val lista = Vistas.columna(c)
         for (p in cambios) {
             val linea = "«${p.antes.trim()}»  →  «${p.despues}»" + if (p.deIA) "  (Gemini)" else ""
-            lista.addView(Vistas.margen(Vistas.texto(c, linea, 14f, Vistas.BLANCO), c, arriba = 6))
+            lista.addView(Vistas.margen(Vistas.texto(c, linea, R.dimen.arcanos_texto_cuerpo_fuerte, negrita = true), c, R.dimen.arcanos_esp_2))
         }
         val scroll = ScrollView(c)
         scroll.addView(lista)
@@ -226,7 +226,17 @@ class Burbuja(
             confirmando = null
             alCorregirTodo(previstos)
         })
-        col.addView(Vistas.margen(pie, c, arriba = 10))
+        col.addView(Vistas.margen(pie, c, R.dimen.arcanos_esp_3))
+        return col
+    }
+
+    /** Fondo del panel: hoja de superficie con borde y radio de 16 dp, como las tarjetas de Arcanos UI. */
+    private fun hoja(): LinearLayout {
+        val col = Vistas.columna(c)
+        col.background = Vistas.fondo(c, R.color.arcanos_superficie, R.dimen.arcanos_radio_l, R.color.arcanos_borde)
+        col.elevation = Vistas.dp(c, 8).toFloat()
+        val p = Vistas.px(c, R.dimen.arcanos_esp_4)
+        col.setPadding(p, Vistas.px(c, R.dimen.arcanos_esp_3), p, Vistas.px(c, R.dimen.arcanos_esp_3))
         return col
     }
 }

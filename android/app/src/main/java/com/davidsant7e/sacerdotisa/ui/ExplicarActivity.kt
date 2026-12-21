@@ -1,39 +1,60 @@
 package com.davidsant7e.sacerdotisa.ui
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.ScrollView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import com.davidsant7e.sacerdotisa.Ajustes
 import com.davidsant7e.sacerdotisa.Boveda
 import com.davidsant7e.sacerdotisa.Motor
 import com.davidsant7e.sacerdotisa.motor.Aviso
 import com.davidsant7e.sacerdotisa.motor.Revisor
+import com.davidsant7e.sacerdotisa.ui.tema.TemaSacerdotisa
+import io.github.el_ermitanho.arcanos.ui.Arcanos
+import io.github.el_ermitanho.arcanos.ui.ArcanosEspacios
 import java.util.concurrent.Executors
 
 /**
  * Menú «Explicar» al seleccionar texto en cualquier app (ACTION_PROCESS_TEXT).
  * Muestra los errores con su porqué y, si la app lo permite, reemplaza el texto corregido.
  */
-class ExplicarActivity : Activity() {
+class ExplicarActivity : ComponentActivity() {
 
     private val principal = Handler(Looper.getMainLooper())
     private val trabajo = Executors.newSingleThreadExecutor()
-    private lateinit var lista: LinearLayout
-    private lateinit var pie: LinearLayout
     private var texto = ""
     private var soloLectura = true
-    private var avisos: List<Aviso> = emptyList()
-    private var revisandoIA = false
-    private var iaHecha = false
+    private var avisos by mutableStateOf<List<Aviso>>(emptyList())
+    private var nota by mutableStateOf<String?>(null)
+    private var revisandoIA by mutableStateOf(false)
+    private var iaHecha by mutableStateOf(false)
     /** «Corregir todo» muestra primero la vista previa y espera confirmación. */
-    private var confirmando = false
-    private var calculando = true
+    private var confirmando by mutableStateOf(false)
+    private var calculando by mutableStateOf(true)
     /** Resultados guardados por separado: lo que llegue primero no pisa a lo que llegue después. */
     private var deLocales: List<Aviso>? = null
     private var deLanguageTool: List<Aviso>? = null
@@ -46,18 +67,7 @@ class ExplicarActivity : Activity() {
         val c = this
         val ajustes = Ajustes(c)
 
-        val col = Vistas.columna(c)
-        col.background = Vistas.fondo(c, Vistas.NOCHE, 18, Vistas.DURAZNO)
-        col.setPadding(Vistas.dp(c, 16), Vistas.dp(c, 14), Vistas.dp(c, 16), Vistas.dp(c, 14))
-        col.addView(Vistas.etiqueta(c, "II · La Sacerdotisa"))
-        col.addView(Vistas.margen(Vistas.texto(c, "«${texto.take(300)}${if (texto.length > 300) "…" else ""}»", 14f, Vistas.CREMA), c, arriba = 6))
-        lista = Vistas.columna(c)
-        val scroll = ScrollView(c)
-        scroll.addView(lista)
-        col.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        pie = Vistas.fila(c)
-        col.addView(Vistas.margen(pie, c, arriba = 10))
-        setContentView(col)
+        setContent { TemaSacerdotisa { Dialogo() } }
         window.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
 
         val revisor = Motor.revisor(c)
@@ -94,40 +104,9 @@ class ExplicarActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun pintar(nota: String?) {
-        val c = this
-        lista.removeAllViews()
-        if (nota != null) lista.addView(Vistas.margen(Vistas.texto(c, nota, 12f, Vistas.DURAZNO), c, arriba = 8))
-        if (avisos.isEmpty() && !calculando) {
-            lista.addView(Vistas.margen(Vistas.texto(c, "✓ No encontré errores.", 15f, Vistas.BLANCO, negrita = true), c, arriba = 10))
-        }
-        for (a in avisos) {
-            lista.addView(Vistas.margen(Vistas.tarjeta(c, a, if (soloLectura) null else { elegido -> corregir(elegido) }), c, arriba = 8))
-        }
-        pie.removeAllViews()
-        if (confirmando) {
-            // Vista previa de «Corregir todo»: nada vuelve a la otra app hasta confirmar.
-            val cambios = Motor.revisor(c).vistaPrevia(texto, avisos)
-            lista.removeAllViews()
-            lista.addView(Vistas.margen(Vistas.texto(c, "Revisa los cambios antes de aplicarlos:", 13f, Vistas.CREMA), c, arriba = 8))
-            for (p in cambios) {
-                val linea = "«${p.antes.trim()}»  →  «${p.despues}»" + if (p.deIA) "  (Gemini)" else ""
-                lista.addView(Vistas.margen(Vistas.texto(c, linea, 14f, Vistas.BLANCO), c, arriba = 6))
-            }
-            pie.addView(Vistas.boton(c, "Cancelar", false) { confirmando = false; pintar(null) })
-            pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
-            if (cambios.isNotEmpty()) pie.addView(Vistas.boton(c, "Aplicar ${cambios.size}", true) { devolver(Motor.revisor(c).corregirTodo(texto, avisos)) })
-            return
-        }
-        pie.addView(Vistas.boton(c, "Cerrar", false) { finish() })
-        pie.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
-        if (Boveda.hay(c) && !iaHecha && !revisandoIA && texto.isNotBlank()) {
-            pie.addView(Vistas.boton(c, "Texto completo", false) { revisarCompleto() })
-            pie.addView(View(c), LinearLayout.LayoutParams(Vistas.dp(c, 8), 1))
-        }
-        if (!soloLectura && avisos.any { it.sugerencia != null }) {
-            pie.addView(Vistas.boton(c, "Corregir todo", true) { confirmando = true; pintar(null) })
-        }
+    /** Antes reconstruía las vistas; ahora solo cambia la nota: Compose repinta con el estado. */
+    private fun pintar(n: String?) {
+        nota = n
     }
 
     /** Gemini lee todo el texto: comas, concordancia, sentido. */
@@ -161,5 +140,73 @@ class ExplicarActivity : Activity() {
     private fun devolver(nuevo: String) {
         setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, nuevo))
         finish()
+    }
+
+    // ───────────────────────── Interfaz ─────────────────────────
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    private fun Dialogo() {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(ArcanosEspacios.Esp4)) {
+                Text("II · La Sacerdotisa", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "«${texto.take(300)}${if (texto.length > 300) "…" else ""}»",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = ArcanosEspacios.Esp1),
+                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ArcanosEspacios.Esp2),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = ArcanosEspacios.Esp3),
+                ) {
+                    if (confirmando) VistaPrevia() else Lista()
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(ArcanosEspacios.Esp2, Alignment.End),
+                    modifier = Modifier.fillMaxWidth().padding(top = ArcanosEspacios.Esp3),
+                ) {
+                    if (confirmando) {
+                        // Vista previa de «Corregir todo»: nada vuelve a la otra app hasta confirmar.
+                        val cambios = Motor.revisor(this@ExplicarActivity).vistaPrevia(texto, avisos)
+                        TextButton(onClick = { confirmando = false; pintar(null) }) { Text("Cancelar") }
+                        if (cambios.isNotEmpty()) Button(onClick = { devolver(Motor.revisor(this@ExplicarActivity).corregirTodo(texto, avisos)) }) {
+                            Text("Aplicar ${cambios.size}")
+                        }
+                    } else {
+                        TextButton(onClick = { finish() }) { Text("Cerrar") }
+                        if (Boveda.hay(this@ExplicarActivity) && !iaHecha && !revisandoIA && texto.isNotBlank()) {
+                            OutlinedButton(onClick = ::revisarCompleto) { Text("Texto completo") }
+                        }
+                        if (!soloLectura && avisos.any { it.sugerencia != null }) {
+                            Button(onClick = { confirmando = true; pintar(null) }) { Text("Corregir todo") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Lista() {
+        nota?.let { Ayuda(it) }
+        if (avisos.isEmpty() && !calculando) {
+            Text("✓ No encontré errores.", style = Arcanos.estilos.cuerpoFuerte, color = Arcanos.colores.exito)
+        }
+        for (a in avisos) TarjetaAviso(a, if (soloLectura) null else { elegido -> corregir(elegido) })
+    }
+
+    @Composable
+    private fun VistaPrevia() {
+        Text("Revisa los cambios antes de aplicarlos:")
+        for (p in Motor.revisor(this).vistaPrevia(texto, avisos)) {
+            val linea = "«${p.antes.trim()}»  →  «${p.despues}»" + if (p.deIA) "  (Gemini)" else ""
+            Text(linea, style = Arcanos.estilos.cuerpoFuerte)
+        }
     }
 }
