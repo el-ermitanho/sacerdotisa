@@ -33,3 +33,39 @@ jobs:
           ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Tema de Arcanos UI
         run: bash ../tema/arcanos-ui/plantilla-app/revisar-tema.sh app/src/main
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Motor de explicaciones de la extensión
+        run: node tests/explicar.test.js
+
+  # El mismo compilador (C# 5 de .NET Framework) que usa Sacerdotisa.ps1 en el PC.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Motor de explicaciones de Windows
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /codepage:65001 "/out:$env:RUNNER_TEMP\Pruebas.exe" /r:System.Core.dll /r:System.Runtime.Serialization.dll src\Explicador.cs tests\ExplicadorTests.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP\Pruebas.exe" "$env:GITHUB_WORKSPACE"
+          exit $LASTEXITCODE
+      # Con el mismo script que usa el usuario: también detecta un .cs que falte en su lista.
+      - name: Compilar la app con Sacerdotisa.ps1
+        run: |
+          .\Sacerdotisa.ps1 -Consola
+          if (-not (Test-Path "$env:LOCALAPPDATA\Sacerdotisa\Sacerdotisa.exe")) { throw "No se generó Sacerdotisa.exe" }
+          Get-Process -Name Sacerdotisa -ErrorAction SilentlyContinue | Stop-Process -Force
