@@ -30,7 +30,7 @@ jobs:
       - name: Pruebas y APK de depuración
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Tema de Arcanos UI
         run: bash ../tema/arcanos-ui/plantilla-app/revisar-tema.sh app/src/main
 
